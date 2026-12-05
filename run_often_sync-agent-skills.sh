@@ -26,6 +26,12 @@ for skill in "$SKILLS_DIR"/*/; do
         continue
     fi
     name="$(basename "$skill")"
+    # This machine's ln degrades to a directory copy for new targets and fails
+    # when the destination is an existing real dir; replace it so every apply
+    # produces a fresh link/copy instead of nesting or erroring.
+    if [ -e "$DEST_DIR/$name" ] && [ ! -L "$DEST_DIR/$name" ]; then
+        rm -rf "${DEST_DIR:?}/$name"
+    fi
     ln -sfn "$skill" "$DEST_DIR/$name"
 done
 
