@@ -149,19 +149,43 @@ function toPiModel(model: LlamaSwapModelInfo) {
   };
 }
 
-async function refreshModels(context: { signal: AbortSignal }) {
+// Thrown only when the server is unreachable or returns an HTTP error at
+// startup. Distinguishing this from parse/programming errors lets the
+// factory register an empty provider and retry later via refreshModels.
+class LlamaSwapUnavailableError extends Error {}
+
+async function fetchModels(signal?: AbortSignal) {
   const response = await fetch(`${baseUrl()}/models`, {
-    signal: context.signal,
+    signal,
     headers: { Authorization: "Bearer ollama" },
   });
   if (!response.ok) {
-    throw new Error(`llama-swap /v1/models returned HTTP ${response.status}`);
+    throw new LlamaSwapUnavailableError(`llama-swap /v1/models returned HTTP ${response.status}`);
   }
   const payload = Value.Parse(ModelList, await response.json());
   return payload.data.filter(isChatModel).map(toPiModel);
 }
 
-export default function (pi: ExtensionAPI) {
+async function refreshModels(context: { signal: AbortSignal }) {
+  return fetchModels(context.signal);
+}
+
+export default async function (pi: ExtensionAPI) {
+  // Fetch once at startup so --list-models and the first /model render see
+  // the catalog without waiting for a refresh. If the server is down, pi
+  // starts with an empty provider and refreshModels repopulates it on the
+  // next model refresh.
+  let models: ReturnType<typeof fetchModels> extends Promise<infer T> ? T : never = [];
+  try {
+    models = await fetchModels();
+  } catch (error: unknown) {
+    // Only an unreachable server at startup is recoverable: register an
+    // empty provider and let refreshModels repopulate it on demand.
+    // Anything else (bad payload shape, programming errors) must crash.
+    if (!(error instanceof LlamaSwapUnavailableError) && !(error instanceof TypeError)) {
+      throw error;
+    }
+  }
   pi.registerProvider(PROVIDER_ID, {
     name: "llama-swap",
     baseUrl: baseUrl(),
@@ -174,6 +198,7 @@ export default function (pi: ExtensionAPI) {
       supportsReasoningEffort: false,
       thinkingFormat: "qwen-chat-template",
     },
+    models,
     refreshModels,
   });
 }
