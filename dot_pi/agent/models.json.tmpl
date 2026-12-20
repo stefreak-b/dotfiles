@@ -32,28 +32,6 @@
     },
     "llama-swap": {
       "modelOverrides": {
-        "qwen3.8:27b-thinking": {
-          "reasoning": true,
-          "thinkingLevelMap": {
-            "minimal": null,
-            "low": "low",
-            "medium": "medium",
-            "high": "xhigh",
-            "xhigh": null
-          },
-          "compat": {
-            "supportsReasoningEffort": true,
-            "thinkingFormat": "chat-template",
-            "chatTemplateKwargs": {
-              "enable_thinking": { "$var": "thinking.enabled" },
-              "preserve_thinking": true,
-              "reasoning_effort": { "$var": "thinking.effort" }
-            }
-          }
-        },
-        "qwen3.8:27b-instruct": { "reasoning": false },
-        "qwen3.6:35b-a3b": { "reasoning": true },
-        "qwen3.6:27b": { "reasoning": true },
         "gemma4:31b": { "reasoning": true },
         "qwen4:35b-a3b": { "reasoning": true, "contextWindow": 1048576 },
         "igpu-qwen4:35b-a3b": { "reasoning": true, "contextWindow": 500000 },
